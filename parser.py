@@ -15,7 +15,12 @@ V -> "smiled" | "tell" | "were"
 """
 
 NONTERMINALS = """
-S -> N V
+S -> NP VP | S Conj S
+NP -> N | Det N | Det AdjP N | NP PP
+AdjP -> Adj | Adj AdjP
+VP -> V | V NP | V PP | V NP PP | V AdvP | AdvP VP | VP AdvP | VP Conj VP
+PP -> P NP
+AdvP -> Adv
 """
 
 grammar = nltk.CFG.fromstring(NONTERMINALS + TERMINALS)
@@ -62,7 +67,21 @@ def preprocess(sentence):
     and removing any word that does not contain at least one alphabetic
     character.
     """
-    raise NotImplementedError
+    try:
+        words = nltk.word_tokenize(sentence)
+    except LookupError:
+        nltk.download("punkt", quiet=True)
+        try:
+            nltk.download("punkt_tab", quiet=True)
+        except Exception:
+            pass
+        words = nltk.word_tokenize(sentence)
+
+    return [
+        word.lower()
+        for word in words
+        if any(character.isalpha() for character in word)
+    ]
 
 
 def np_chunk(tree):
@@ -72,7 +91,22 @@ def np_chunk(tree):
     whose label is "NP" that does not itself contain any other
     noun phrases as subtrees.
     """
-    raise NotImplementedError
+    chunks = []
+
+    for subtree in tree.subtrees():
+        if subtree.label() != "NP":
+            continue
+
+        contains_np = any(
+            child.label() == "NP"
+            for child in subtree.subtrees()
+            if child is not subtree
+        )
+
+        if not contains_np:
+            chunks.append(subtree)
+
+    return chunks
 
 
 if __name__ == "__main__":
